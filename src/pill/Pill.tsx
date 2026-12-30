@@ -19,6 +19,7 @@ type SettingsView = {
   source_lang: string;
   target_lang: string;
   dictation_output: string;
+  dictation_langs: string[];
 };
 
 function formatElapsed(seconds: number) {
@@ -33,6 +34,8 @@ function Pill() {
   const [output, setOutput] = useState<DictationOutput>("translate");
   const [sourceLang, setSourceLang] = useState("Spanish");
   const [targetLang, setTargetLang] = useState("English");
+  // The engine tells the two languages of the pair apart.
+  const [twoWay, setTwoWay] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // A pill-state event that lands before the on-mount query answers is newer
   // than that answer.
@@ -45,6 +48,7 @@ function Pill() {
         setOutput(parseDictationOutput(s.dictation_output));
         setSourceLang(s.source_lang);
         setTargetLang(s.target_lang);
+        setTwoWay(s.dictation_langs.length === 2);
       })
       .catch(() => {
         // Non-fatal — the pill keeps the last-known/default values.
@@ -95,10 +99,14 @@ function Pill() {
   // keeping means improved or original is a Settings choice.
   const src = languageCode(sourceLang);
   const translating = output === "translate";
-  const chipLabel = translating ? `${src}→${languageCode(targetLang)}` : src;
+  const dst = languageCode(targetLang);
+  const oneWayLabel = translating ? `${src}→${dst}` : src;
+  const twoWayLabel = translating ? `${src}⇄${dst}` : `${src}/${dst}`;
+  const chipLabel = twoWay ? twoWayLabel : oneWayLabel;
+  const twoWayTitle = translating ? "pillChipTranslateTwoWay" : "pillChipKeepTwoWay";
   const chipTitle = t(
     lang,
-    translating ? "pillChipTranslate" : output === "improve" ? "pillChipKeepImprove" : "pillChipKeepOriginal",
+    twoWay ? twoWayTitle : translating ? "pillChipTranslate" : output === "improve" ? "pillChipKeepImprove" : "pillChipKeepOriginal",
   )
     .replace("{source}", sourceLang)
     .replace("{target}", targetLang);

@@ -26,25 +26,21 @@ pub async fn start_recording(
     audio::start(&state).await
 }
 
-/// Stops the recording and returns its transcript. An empty string means
-/// nothing worth keeping (too short, or no speech) — the popup appends nothing.
+/// Stops the recording and returns its transcript, with the direction to
+/// translate it in. `None` means nothing worth keeping (too short, or no
+/// speech) — the popup appends nothing.
 #[tauri::command]
 pub async fn stop_and_transcribe(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<String, String> {
+) -> Result<Option<stt::Transcript>, String> {
     let wav = audio::stop(&state).await?;
     if wav.is_empty() {
-        return Ok(String::new());
+        return Ok(None);
     }
     let settings = settings_store::load(&app)?;
-    stt::transcribe(
-        &settings.stt_base_url,
-        wav,
-        &settings.source_lang,
-        &settings.vocabulary_terms(),
-    )
-    .await
+    let transcript = stt::transcribe(&app, &settings, wav).await?;
+    Ok(Some(transcript).filter(|t| !t.text.is_empty()))
 }
 
 #[tauri::command]

@@ -409,9 +409,11 @@ async fn run(
     };
 
     let settings = settings_store::load(app)?;
-    let vocabulary = settings.vocabulary_terms();
-    let transcript =
-        stt::transcribe(&settings.stt_base_url, wav, &settings.source_lang, &vocabulary).await?;
+    let stt::Transcript {
+        text: transcript,
+        source_lang,
+        target_lang,
+    } = stt::transcribe(app, &settings, wav).await?;
     if transcript.is_empty() {
         return Ok(None);
     }
@@ -427,13 +429,13 @@ async fn run(
         let keep_language = mode == "improve";
         let opts = llm::PromptOptions {
             from_voice: true,
-            vocabulary,
+            vocabulary: settings.vocabulary_terms(),
             keep_language,
         };
         let target_lang = if keep_language {
-            &settings.source_lang
+            &source_lang
         } else {
-            &settings.target_lang
+            &target_lang
         };
         // Built inside the async block: a missing API key must fall back to
         // the transcript in "improve" mode like any other model failure.
@@ -447,7 +449,7 @@ async fn run(
             llm::translate(
                 &cfg,
                 &transcript,
-                &settings.source_lang,
+                &source_lang,
                 target_lang,
                 &settings.tone,
                 &opts,

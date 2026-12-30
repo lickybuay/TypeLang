@@ -1,5 +1,6 @@
 mod accessibility;
 mod audio;
+mod builtin_stt;
 mod commands;
 mod dictation_hotkey;
 mod dictation_machine;
@@ -88,6 +89,8 @@ pub fn run() {
             commands::settings::save_lmstudio_base_url,
             commands::settings::save_local_model,
             commands::settings::save_stt_base_url,
+            commands::settings::save_use_whisper,
+            commands::settings::check_whisper,
             commands::settings::save_vocabulary,
             commands::settings::save_ui_language,
             commands::settings::save_tone,
@@ -149,6 +152,9 @@ pub fn run() {
             }
 
             services::start_if_configured(handle);
+            if !settings.use_whisper {
+                builtin_stt::preload(handle);
+            }
 
             // Fires the system's Accessibility permission dialog on first
             // launch instead of waiting for the first translate attempt to

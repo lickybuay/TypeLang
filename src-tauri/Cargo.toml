@@ -30,6 +30,8 @@ tokio = { version = "1", features = ["sync"] }
 tauri-plugin-single-instance = "2"
 cpal = "0.15"
 hound = "3"
+# Built-in speech recognition (see vendor/tinyasr/VENDORED.md).
+tinyasr = { path = "vendor/tinyasr" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.9"
@@ -38,3 +40,6 @@ core-graphics = "0.23"
 # activates TypeLang (see window::ensure_pill).
 tauri-nspanel = "2.1"
 
+# Unoptimized, one dictation would take longer than the recording.
+[profile.dev.package.tinyasr]
+opt-level = 3

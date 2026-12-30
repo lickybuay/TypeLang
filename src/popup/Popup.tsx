@@ -24,6 +24,13 @@ const WINDOW_CHROME = 36;
 // bound (hotkey dictation records for longer), so it does not stop this for us.
 const MAX_RECORDING_SECONDS = 120;
 
+// Mirrors stt::Transcript.
+type Transcript = {
+  text: string;
+  source_lang: string;
+  target_lang: string;
+};
+
 type RecState = "idle" | "recording" | "transcribing";
 
 function formatElapsed(seconds: number) {
@@ -61,6 +68,9 @@ function Popup() {
   const startingRef = useRef(false);
   const [appendTick, setAppendTick] = useState(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // What the box holds right now, for a transcript that lands after an await.
+  const textRef = useRef("");
+  textRef.current = text;
   const cardRef = useRef<HTMLDivElement>(null);
 
   const resizeToContent = () => {
@@ -89,6 +99,17 @@ function Popup() {
       setTone(s.tone === "casual" ? "casual" : "professional");
     } catch {
       // Non-fatal — popup still works with the last-known/default langs.
+    }
+  };
+
+  const fetchDirection = async () => {
+    try {
+      const s = await invoke<SettingsView>("get_settings");
+      if (textRef.current.trim()) return;
+      setSourceLang(s.source_lang);
+      setTargetLang(s.target_lang);
+    } catch {
+      // Non-fatal — the header still shows the direction in use.
     }
   };
 
@@ -203,12 +224,18 @@ function Popup() {
     const session = sessionRef.current;
     setRecState("transcribing");
     try {
-      const transcript = (await invoke<string>("stop_and_transcribe")).trim();
+      const transcript = await invoke<Transcript | null>("stop_and_transcribe");
       if (session !== sessionRef.current) return;
-      // Empty = recording too short or no speech: nothing to append.
+      // Null = recording too short or no speech: nothing to append.
       if (transcript) {
         fromVoiceRef.current = true;
-        setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${transcript}` : transcript));
+        // The language that was spoken sets the direction of a new message;
+        // text already in the box keeps the one it has.
+        if (!textRef.current.trim()) {
+          setSourceLang(transcript.source_lang);
+          setTargetLang(transcript.target_lang);
+        }
+        setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${transcript.text}` : transcript.text));
         setAppendTick((n) => n + 1);
       }
     } catch (e) {
@@ -247,6 +274,8 @@ function Popup() {
         tone,
         pin,
         fromVoice: fromVoiceRef.current,
+        sourceLang,
+        targetLang,
       });
     } catch (e) {
       setError(String(e));
@@ -371,7 +400,14 @@ function Popup() {
           className="pill popup-input"
           value={text}
           disabled={loading}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            // Emptied by hand: a new message, in the saved direction.
+            if (!e.target.value.trim() && fromVoiceRef.current) {
+              fromVoiceRef.current = false;
+              fetchDirection();
+            }
+          }}
           placeholder={t(lang, "popupPlaceholder")}
           rows={3}
           autoFocus

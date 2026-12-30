@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "models": "node scripts/fetch-models.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },

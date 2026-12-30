@@ -22,6 +22,7 @@ You can also **speak** instead of type: dictate in your language and get polishe
 
 - **Global shortcut, configurable** — record any key combination in Settings; defaults to something unlikely to collide with your browser's shortcuts.
 - **Bring your own API key (BYOK)** — plug in Anthropic, OpenAI, Google Gemini, or point it at any local OpenAI-compatible server ([LM Studio](https://lmstudio.ai), [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server`, …). No account, no subscription, no data going through a third-party server you don't control.
+- **Dictation built in** — speech is recognized on your Mac by [TinyASR](https://github.com/dkaraush/tinyasr), bundled in the app: no server, no model to download. It detects whether you spoke the source or the target language of your pair and translates the other way round when needed (Spanish, English, Italian and Portuguese). If you mix languages a lot or run your own [whisper.cpp](https://github.com/ggml-org/whisper.cpp), turn on **Use my Whisper server** in Settings → Dictation: it is slower but more accurate.
 - **Voice dictation** — click the 🎤 in the popup, speak, click again: the transcript appears in the popup so you can review it, then Enter translates it. Filler words ("eh", "o sea"…), tag questions you keep talking past ("¿viste?", "¿verdad?") and self-corrections ("el martes, no perdón, el miércoles") are cleaned up in the translation.
 - **Hold-to-talk shortcut** — hold the dictation shortcut (default `Alt+Shift+D`), speak, release: the result is pasted straight at your cursor, no popup. **Double-tap** it instead to keep recording hands-free, and press it once more to finish. A small floating pill at the bottom of the screen shows the timer, with ✓ to finish and paste and ✕ to discard; it never takes focus from the app you are typing in. Recordings stop on their own after 5 minutes. Settings → Dictation sets what it pastes: the **translation**, or your words **kept in the language you spoke** — either **improved** (punctuation, capitalization, transcription mistakes and filler words fixed, your words kept; if the model fails or answers instead of editing, it pastes your original words and the pill says so) or the **original** transcript as is. The pill has a chip next to the timer (`ES→EN` while translating, `ES` while keeping your language); click it to switch between the two, even mid-recording — it is the same setting as in Settings. Whether keeping the language means improved or original is chosen in Settings only. The menu-bar icon shows `●` while recording, `…` while processing and `⚠` on errors (hover it for details).
 
@@ -67,7 +68,7 @@ Applies whether you're running the built `.app` or `npm run tauri dev` — the a
 
 ### Running everything locally
 
-This is the setup the author uses every day: everything runs on your Mac, nothing leaves it. Dictation needs a speech-to-text server with an OpenAI-compatible `/v1/audio/transcriptions` endpoint; translation and the Improve mode need an LLM server with an OpenAI-compatible `/v1/chat/completions` endpoint. Here, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) does the first and [llama.cpp](https://github.com/ggml-org/llama.cpp) the second, on Apple Silicon.
+Everything runs on your Mac, nothing leaves it. Dictation already does, with the built-in engine; the Whisper half of this setup is optional and only used with **Use my Whisper server** turned on. It needs a speech-to-text server with an OpenAI-compatible `/v1/audio/transcriptions` endpoint; translation and the Improve mode need an LLM server with an OpenAI-compatible `/v1/chat/completions` endpoint. Here, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) does the first and [llama.cpp](https://github.com/ggml-org/llama.cpp) the second, on Apple Silicon.
 
 **1. Install the servers and download the two models** (~5.5 GB in total):
 
@@ -114,6 +115,7 @@ llama-server -m ~/AI/models/gemma-4-E4B-it-Q4_K_M.gguf --alias gemma-4-e4b \
 | Translation provider | **Local LLM** |
 | Server URL | `http://127.0.0.1:8091/v1` |
 | Model | `gemma-4-e4b` |
+| Use my Whisper server | on |
 | Dictation server URL | `http://127.0.0.1:8178/v1` |
 | Local services → command | `zsh ~/typelang-servers.sh` (TypeLang starts it when it opens and stops it when it quits) |
 
@@ -127,6 +129,8 @@ Requirements: [Rust](https://rustup.rs), Node.js, and on macOS, Xcode Command Li
 npm install
 npm run tauri dev
 ```
+
+The first run downloads the dictation models (~38 MB, checksum-verified) into `src-tauri/models`; `npm run models` does only that.
 
 This runs the app with hot-reload (frontend changes apply instantly; Rust changes trigger an automatic rebuild). Same first-run Accessibility prompt and Settings flow as above.
 
@@ -155,13 +159,16 @@ This only helps on your own Mac; anyone else running the app still sees the "uni
 ### Tests
 
 ```sh
+npm run models   # once: the dictation tests use the real models
 cd src-tauri && cargo test
 ```
+
+The dictation tests speak through macOS `say` (voices Paulina and Samantha). The behavior they check is written in [docs/behavior](docs/behavior/dictation.md).
 
 ## How it works
 
 - **Rust/Tauri backend** — registers the global shortcuts, captures whichever app has focus (by bundle id), shows a floating popup window, calls the configured LLM provider, then restores focus and pastes. The paste is a single CoreGraphics ⌘V event with the Command flag set on the event itself, posted only after you've released your modifier keys — so it can't arrive as a bare "v". If TypeLang can't get back to the original app, it shows an error instead of pasting somewhere else, and it only restores your previous clipboard if nothing else was copied in the meantime.
-- **Dictation** — the microphone is captured in Rust ([`cpal`](https://github.com/RustAudio/cpal)) on a dedicated thread, encoded as WAV in memory ([`hound`](https://github.com/ruuda/hound)) and sent to the speech-to-text server; TypeLang itself writes nothing to disk and doesn't log your words (whisper-server's `--convert` does write a temporary audio file in its working directory). Popup recordings are capped at 2 minutes and cancelled whenever the popup closes; shortcut recordings are capped at 5 minutes.
+- **Dictation** — the microphone is captured in Rust ([`cpal`](https://github.com/RustAudio/cpal)) on a dedicated thread, encoded as WAV in memory ([`hound`](https://github.com/ruuda/hound)) and recognized in the same process by the built-in engine ([TinyASR](https://github.com/dkaraush/tinyasr), Apache-2.0, vendored in `src-tauri/vendor`) or, if you turned it on, sent to your Whisper server; TypeLang itself writes nothing to disk and doesn't log your words (whisper-server's `--convert` does write a temporary audio file in its working directory). Popup recordings are capped at 2 minutes and cancelled whenever the popup closes; shortcut recordings are capped at 5 minutes.
 - **Improve mode** — the transcript goes to the same LLM with an editor prompt instead of the translator one: same language, light edit, wrapped in `<transcript>` tags with the rule that it is not addressed to the model (so a dictated question or instruction is cleaned up, not answered or obeyed). If the reply is empty, cut off, much longer than the input or starts like a chat answer, TypeLang pastes the raw transcript instead and says so on the pill.
 - **Translation checks** — the translator prompt says the text is a message for someone else (questions and instructions in it are translated, never answered or obeyed) and, for dictated Spanish→English, carries a few self-correction examples. A reply that is empty, far longer than the input or talks about translating instead of being the translation is never pasted: the popup shows an error and keeps your text, and dictation copies the transcript to the clipboard instead.
 - **Recording pill** — on macOS the pill is a non-activating `NSPanel` (via [`tauri-nspanel`](https://github.com/ahkohd/tauri-nspanel), which requires `macOSPrivateApi` in `tauri.conf.json`), so clicking it never takes focus from the app you're dictating into. The hold / double-tap logic is a pure state machine in `src-tauri/src/dictation_machine.rs`.

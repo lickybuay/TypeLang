@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 use tokio::sync::oneshot;
 
-use crate::{keychain, services, settings_store, tray};
+use crate::{builtin_stt, keychain, services, settings_store, stt, tray};
 
 #[derive(Serialize)]
 pub struct SettingsView {
@@ -23,6 +23,8 @@ pub struct SettingsView {
     direct_output: String,
     autostart_enabled: bool,
     autostart_command: String,
+    use_whisper: bool,
+    dictation_langs: Vec<String>,
     stt_base_url: String,
     vocabulary: String,
     has_api_key: bool,
@@ -32,6 +34,7 @@ pub struct SettingsView {
 pub fn get_settings(app: AppHandle) -> Result<SettingsView, String> {
     let settings = settings_store::load(&app)?;
     let has_api_key = keychain::get_api_key(&settings.provider)?.is_some();
+    let dictation_langs = stt::dictation_langs(&settings);
     Ok(SettingsView {
         provider: settings.provider,
         lmstudio_base_url: settings.lmstudio_base_url,
@@ -51,6 +54,8 @@ pub fn get_settings(app: AppHandle) -> Result<SettingsView, String> {
         direct_output: settings.direct_output,
         autostart_enabled: settings.autostart_enabled,
         autostart_command: settings.autostart_command,
+        use_whisper: settings.use_whisper,
+        dictation_langs,
         stt_base_url: settings.stt_base_url,
         vocabulary: settings.vocabulary,
         has_api_key,
@@ -82,6 +87,28 @@ pub fn save_stt_base_url(app: AppHandle, url: String) -> Result<(), String> {
         Ok(())
     })
     .map(drop)
+}
+
+/// Switches dictation between the built-in engine and the user's server.
+#[tauri::command]
+pub fn save_use_whisper(app: AppHandle, enabled: bool) -> Result<(), String> {
+    settings_store::update(&app, |s| {
+        s.use_whisper = enabled;
+        Ok(())
+    })?;
+    if enabled {
+        builtin_stt::unload();
+    } else {
+        builtin_stt::preload(&app);
+    }
+    Ok(())
+}
+
+/// Whether the saved dictation server answers right now.
+#[tauri::command]
+pub async fn check_whisper(app: AppHandle) -> Result<bool, String> {
+    let settings = settings_store::load(&app)?;
+    Ok(stt::server_responds(&settings.stt_base_url).await)
 }
 
 #[tauri::command]

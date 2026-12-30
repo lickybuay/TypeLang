@@ -40,6 +40,10 @@ pub struct AppSettings {
     pub autostart_enabled: bool,
     #[serde(default = "default_autostart_command")]
     pub autostart_command: String,
+    // Dictation runs on the built-in engine unless this is on; then it uses
+    // the server below (see stt.rs).
+    #[serde(default)]
+    pub use_whisper: bool,
     // Dictation: local OpenAI-compatible STT server, plus names/terms the
     // transcriber and the translation prompt should spell exactly. The
     // vocabulary is kept as the raw text from Settings (one term per line or
@@ -145,6 +149,7 @@ impl Default for AppSettings {
             snippet_shortcut: default_snippet_shortcut(),
             autostart_enabled: false,
             autostart_command: default_autostart_command(),
+            use_whisper: false,
             stt_base_url: default_stt_base_url(),
             vocabulary: String::new(),
             dictation_shortcut: default_dictation_shortcut(),
@@ -282,6 +287,15 @@ mod tests {
         assert!(!s.autostart_enabled);
         assert_eq!(s.autostart_command, DEFAULT_COMMAND);
         assert_eq!(s.snippet_shortcut, "Alt+Shift+S");
+    }
+
+    /// DICT-1.a, DICT-1.b
+    #[test]
+    fn whisper_is_off_until_the_user_turns_it_on() {
+        assert!(!AppSettings::default().use_whisper);
+        let s = load_json(r#"{"stt_base_url":"http://10.0.0.2:8178/v1"}"#);
+        assert!(!s.use_whisper);
+        assert_eq!(s.stt_base_url, "http://10.0.0.2:8178/v1");
     }
 
     #[test]

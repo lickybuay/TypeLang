@@ -9,7 +9,7 @@ import {
   parseDirectOutput,
   t,
 } from "../i18n";
-import type { DictationOutput, DirectOutput, Lang } from "../i18n";
+import type { DictKey, DictationOutput, DirectOutput, Lang } from "../i18n";
 import "./settings.css";
 
 const PROVIDERS = [
@@ -145,15 +145,25 @@ type SettingsView = {
   direct_output: string;
   autostart_enabled: boolean;
   autostart_command: string;
+  use_whisper: boolean;
+  dictation_langs: string[];
   stt_base_url: string;
   vocabulary: string;
   has_api_key: boolean;
 };
 
+type WhisperStatus = "checking" | "reachable" | "unreachable";
+
 type Snippet = {
   id: string;
   label: string;
   text: string;
+};
+
+const WHISPER_STATUS_TEXT: Record<WhisperStatus, DictKey> = {
+  checking: "whisperChecking",
+  reachable: "whisperReachable",
+  unreachable: "whisperUnreachable",
 };
 
 const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]", "::1"];
@@ -193,6 +203,9 @@ function SettingsPage() {
   const [newSnippetText, setNewSnippetText] = useState("");
   const [autostartEnabled, setAutostartEnabled] = useState(false);
   const [autostartCommand, setAutostartCommand] = useState("");
+  const [useWhisper, setUseWhisper] = useState(false);
+  const [whisperStatus, setWhisperStatus] = useState<WhisperStatus>("checking");
+  const [dictationLangs, setDictationLangs] = useState<string[]>([]);
   const [sttUrl, setSttUrl] = useState("");
   const [vocabulary, setVocabulary] = useState("");
 
@@ -216,6 +229,8 @@ function SettingsPage() {
       setDirectOutput(parseDirectOutput(s.direct_output));
       setAutostartEnabled(s.autostart_enabled);
       setAutostartCommand(s.autostart_command);
+      setUseWhisper(s.use_whisper);
+      setDictationLangs(s.dictation_langs);
       setSttUrl(s.stt_base_url);
       setVocabulary(s.vocabulary);
       setHasKey(s.has_api_key);
@@ -229,6 +244,16 @@ function SettingsPage() {
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const checkWhisper = async () => {
+    setWhisperStatus("checking");
+    const reachable = await invoke<boolean>("check_whisper").catch(() => false);
+    setWhisperStatus(reachable ? "reachable" : "unreachable");
+  };
+
+  useEffect(() => {
+    if (useWhisper) checkWhisper();
+  }, [useWhisper]);
 
   // The recording pill's chip changes the same setting.
   useEffect(() => {
@@ -249,6 +274,24 @@ function SettingsPage() {
     }
   };
 
+  // Which languages can be dictated depends on the pair and the engine.
+  const refreshDictationLangs = async () => {
+    const s = await invoke<SettingsView>("get_settings");
+    setDictationLangs(s.dictation_langs);
+  };
+
+  const changeUseWhisper = async (enabled: boolean) => {
+    setUseWhisper(enabled);
+    try {
+      await invoke("save_use_whisper", { enabled });
+      await refreshDictationLangs();
+      setStatus(t(lang, "whisperSaved"));
+    } catch (e) {
+      setUseWhisper(!enabled);
+      setStatus(`Error: ${e}`);
+    }
+  };
+
   const changeTranslationLangs = async (next: { from?: string; to?: string }) => {
     const nextSource = next.from ?? sourceLang;
     const nextTarget = next.to ?? targetLang;
@@ -259,6 +302,7 @@ function SettingsPage() {
         sourceLang: nextSource,
         targetLang: nextTarget,
       });
+      await refreshDictationLangs();
     } catch (e) {
       setStatus(`Error: ${e}`);
     }
@@ -443,6 +487,7 @@ function SettingsPage() {
     try {
       await invoke("save_stt_base_url", { url: sttUrl });
       setStatus(t(lang, "urlSaved"));
+      await checkWhisper();
     } catch (e) {
       setStatus(`Error: ${e}`);
     }
@@ -471,6 +516,19 @@ function SettingsPage() {
   };
 
   const isLocalLlm = provider === "lmstudio";
+  const twoWay = dictationLangs.length === 2;
+  const translating = dictationOutput === "translate";
+  const withLangs = (key: DictKey) =>
+    t(lang, key).split("{source}").join(sourceLang).split("{target}").join(targetLang);
+  const builtinHint: DictKey = twoWay
+    ? "whisperOffTwoWay"
+    : dictationLangs.length === 1
+      ? "whisperOffOneWay"
+      : "whisperOffUnsupported";
+  const oneWayOutputHint: DictKey = translating ? "dictationOutputTranslateHint" : "dictationOutputKeepHint";
+  const twoWayOutputHint: DictKey = translating
+    ? "dictationOutputTranslateTwoWayHint"
+    : "dictationOutputKeepTwoWayHint";
 
   return (
     <div className="settings">
@@ -731,19 +789,40 @@ function SettingsPage() {
             <IconMic />
             {t(lang, "dictationSection")}
           </h2>
-          <label className="field-label">{t(lang, "dictationUrlLabel")}</label>
-          <input
-            className="pill pill-mono"
-            type="text"
-            placeholder="http://127.0.0.1:8178/v1"
-            value={sttUrl}
-            onChange={(e) => setSttUrl(e.target.value)}
-            onBlur={saveSttUrl}
-          />
-          {remoteHost(sttUrl) && (
-            <p className="hint hint-warn">
-              {t(lang, "dictationRemoteWarning").replace("{host}", remoteHost(sttUrl) ?? "")}
-            </p>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={useWhisper}
+              onChange={(e) => changeUseWhisper(e.target.checked)}
+            />
+            <span>{t(lang, "whisperToggle")}</span>
+          </label>
+          {useWhisper ? (
+            <>
+              <p className="hint">{withLangs("whisperOnHint")}</p>
+              <label className="field-label" htmlFor="whisper-url">
+                {t(lang, "dictationUrlLabel")}
+              </label>
+              <input
+                id="whisper-url"
+                className="pill pill-mono"
+                type="text"
+                placeholder="http://127.0.0.1:8178/v1"
+                value={sttUrl}
+                onChange={(e) => setSttUrl(e.target.value)}
+                onBlur={saveSttUrl}
+              />
+              <p className={`hint${whisperStatus === "unreachable" ? " hint-warn" : ""}`} role="status">
+                {t(lang, WHISPER_STATUS_TEXT[whisperStatus])}
+              </p>
+              {remoteHost(sttUrl) && (
+                <p className="hint hint-warn">
+                  {t(lang, "dictationRemoteWarning").replace("{host}", remoteHost(sttUrl) ?? "")}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className={`hint${dictationLangs.length === 0 ? " hint-warn" : ""}`}>{withLangs(builtinHint)}</p>
           )}
           <p className="hint">{t(lang, "dictationHint")}</p>
           <label className="field-label">{t(lang, "dictationShortcutLabel")}</label>
@@ -754,15 +833,10 @@ function SettingsPage() {
             value={dictationOutput === "translate" ? "translate" : "direct"}
             onChange={(e) => changeDictationOutput(e.target.value === "translate" ? "translate" : "direct")}
           >
-            <option value="translate">{t(lang, "dictationOutputTranslate").replace("{target}", targetLang)}</option>
-            <option value="direct">{t(lang, "dictationOutputKeep").replace("{source}", sourceLang)}</option>
+            <option value="translate">{withLangs(twoWay ? "dictationOutputTranslateTwoWay" : "dictationOutputTranslate")}</option>
+            <option value="direct">{withLangs(twoWay ? "dictationOutputKeepTwoWay" : "dictationOutputKeep")}</option>
           </select>
-          <p className="hint">
-            {t(lang, dictationOutput === "translate" ? "dictationOutputTranslateHint" : "dictationOutputKeepHint").replace(
-              "{source}",
-              sourceLang,
-            )}
-          </p>
+          <p className="hint">{withLangs(twoWay ? twoWayOutputHint : oneWayOutputHint)}</p>
           <label className="field-label">{t(lang, "dictationDirectLabel")}</label>
           <select
             className="pill"

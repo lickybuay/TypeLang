@@ -4,9 +4,9 @@
   "version": "0.2.1",
   "identifier": "com.sergio.typelang",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run models && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run models && npm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -39,6 +39,12 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": {
+      "models/en-es-it-pt.tzf": "models/en-es-it-pt.tzf",
+      "models/silero_vad.onnx": "models/silero_vad.onnx",
+      "models/tinylid.bin": "models/tinylid.bin",
+      "vendor/tinyasr/LICENSE": "models/LICENSE-tinyasr.txt"
+    },
     "macOS": {
       "signingIdentity": "-",
       "entitlements": "Entitlements.plist"

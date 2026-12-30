@@ -362,6 +362,11 @@ fn dictation_rules(source_lang: &str) -> String {
              including words used for emphasis; if unsure, keep the word. When the speaker \
              corrects themselves (\"no, perdón\", \"digo\"), keep only the corrected version."
             .to_string(),
+        "English" => " The input is a raw speech-to-text transcript: drop filler words (um, uh, er, \
+             like, you know, I mean, when they add nothing), false starts and repetitions; when \
+             the speaker corrects themselves (\"no, sorry\", \"I mean\"), keep only the corrected \
+             version."
+            .to_string(),
         _ => " The input is a raw speech-to-text transcript: drop filler words (eh, este, o sea, \
              bueno, tipo), false starts and repetitions; when the speaker corrects themselves \
              (\"no, perdón\", \"digo\"), keep only the corrected version."
