@@ -22,6 +22,7 @@
 - **DICT-6** WHEN the Whisper toggle is on THE SYSTEM SHALL send the audio to the configured server, in the "from" language, as before.
 - **DICT-7** WHEN the toggle is turned on and the server does not answer THE SYSTEM SHALL say so next to the URL and keep the toggle on (the server may start later).
 - **DICT-8** WHEN a dictation lands in an empty popup THE SYSTEM SHALL show the direction that will be used; in a popup that already has text the direction stays.
+- **DICT-9** WHEN the direction shown in the popup is wrong THE SYSTEM SHALL let the person swap it with one click, for that message only.
 
 ### Examples
 | Id | Given | When | Then |
@@ -36,3 +37,4 @@
 | DICT-6.a | Whisper on | dictate | `manual` |
 | DICT-7.a | Whisper on, nothing listening on the URL | check the server | "not answering" |
 | DICT-8.a | empty popup, Spanish → English | dictate in English, Enter | header reads English → Spanish; pasted in Spanish — `manual` |
+| DICT-9.a | dictated in English, text replaced with Spanish | click the direction | header reads Spanish → English and is what gets sent — `manual` |

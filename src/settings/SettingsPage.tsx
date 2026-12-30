@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import ShortcutRecorder from "./ShortcutRecorder";
@@ -205,6 +205,7 @@ function SettingsPage() {
   const [autostartCommand, setAutostartCommand] = useState("");
   const [useWhisper, setUseWhisper] = useState(false);
   const [whisperStatus, setWhisperStatus] = useState<WhisperStatus>("checking");
+  const whisperCheckRef = useRef(0);
   const [dictationLangs, setDictationLangs] = useState<string[]>([]);
   const [sttUrl, setSttUrl] = useState("");
   const [vocabulary, setVocabulary] = useState("");
@@ -246,8 +247,12 @@ function SettingsPage() {
   }, []);
 
   const checkWhisper = async () => {
+    whisperCheckRef.current += 1;
+    const check = whisperCheckRef.current;
     setWhisperStatus("checking");
     const reachable = await invoke<boolean>("check_whisper").catch(() => false);
+    // A newer check (the URL changed) owns the status now.
+    if (check !== whisperCheckRef.current) return;
     setWhisperStatus(reachable ? "reachable" : "unreachable");
   };
 
@@ -284,12 +289,14 @@ function SettingsPage() {
     setUseWhisper(enabled);
     try {
       await invoke("save_use_whisper", { enabled });
-      await refreshDictationLangs();
-      setStatus(t(lang, "whisperSaved"));
     } catch (e) {
       setUseWhisper(!enabled);
       setStatus(`Error: ${e}`);
+      return;
     }
+    setStatus(t(lang, "whisperSaved"));
+    // Already saved: a failure here must not flip the toggle back.
+    await refreshDictationLangs().catch((e) => setStatus(`Error: ${e}`));
   };
 
   const changeTranslationLangs = async (next: { from?: string; to?: string }) => {

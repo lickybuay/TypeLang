@@ -67,6 +67,7 @@ const dict = {
     dictationUrlLabel: "URL del servidor de dictado",
     dictationHint:
       "Click en el micrófono del popup para dictar; el texto se agrega al cuadro y lo podés editar antes de traducir.",
+    swapDirection: "Invertir la dirección para este mensaje",
     whisperToggle: "Usar mi servidor Whisper",
     whisperOffTwoWay:
       "TypeLang transcribe en tu Mac, sin instalar nada, y detecta si hablás {source} o {target}. Si mezclás idiomas o usás muchos términos técnicos, un servidor Whisper es más preciso.",
@@ -181,6 +182,7 @@ const dict = {
     dictationUrlLabel: "Dictation server URL",
     dictationHint:
       "Click the popup's mic to dictate; the text is added to the box and you can edit it before translating.",
+    swapDirection: "Swap the direction for this message",
     whisperToggle: "Use my Whisper server",
     whisperOffTwoWay:
       "TypeLang transcribes on your Mac, nothing to install, and detects whether you speak {source} or {target}. If you mix languages or use many technical terms, a Whisper server is more accurate.",

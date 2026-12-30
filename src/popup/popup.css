@@ -111,6 +111,22 @@
   user-select: none;
 }
 
+.popup-direction {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.popup-direction:hover:not(:disabled) {
+  color: var(--ink);
+}
+
 .popup-header-right {
   display: flex;
   align-items: center;

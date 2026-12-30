@@ -205,6 +205,14 @@ function Popup() {
     inputRef.current?.focus();
   };
 
+  // For this message only, like the tone: the saved direction comes back the
+  // next time the popup opens.
+  const swapDirection = () => {
+    setSourceLang(targetLang);
+    setTargetLang(sourceLang);
+    inputRef.current?.focus();
+  };
+
   const startRecording = async () => {
     if (startingRef.current) return;
     startingRef.current = true;
@@ -319,9 +327,16 @@ function Popup() {
     >
       <div className="popup-card" ref={cardRef} key={revealKey}>
         <div className="popup-langs" data-tauri-drag-region="">
-          <span>
+          <button
+            type="button"
+            className="popup-direction"
+            onClick={swapDirection}
+            disabled={loading}
+            title={t(lang, "swapDirection")}
+            aria-label={`${sourceLang} → ${targetLang}. ${t(lang, "swapDirection")}`}
+          >
             {sourceLang} → {targetLang}
-          </span>
+          </button>
           <div className="popup-header-right">
             <div className="tone-picker" ref={toneWrapRef}>
               <button
