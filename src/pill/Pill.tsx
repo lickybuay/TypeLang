@@ -99,10 +99,9 @@ function Pill() {
   // keeping means improved or original is a Settings choice.
   const src = languageCode(sourceLang);
   const translating = output === "translate";
-  const dst = languageCode(targetLang);
-  const oneWayLabel = translating ? `${src}→${dst}` : src;
-  const twoWayLabel = translating ? `${src}⇄${dst}` : `${src}/${dst}`;
-  const chipLabel = twoWay ? twoWayLabel : oneWayLabel;
+  // Same label with or without language detection: the arrow alone tells the
+  // two modes apart. The title explains the two-way case.
+  const chipLabel = translating ? `${src}→${languageCode(targetLang)}` : src;
   const twoWayTitle = translating ? "pillChipTranslateTwoWay" : "pillChipKeepTwoWay";
   const chipTitle = t(
     lang,

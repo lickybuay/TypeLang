@@ -23,6 +23,7 @@
 - **DICT-7** WHEN the toggle is turned on and the server does not answer THE SYSTEM SHALL say so next to the URL and keep the toggle on (the server may start later).
 - **DICT-8** WHEN a dictation lands in an empty popup THE SYSTEM SHALL show the direction that will be used; in a popup that already has text the direction stays.
 - **DICT-9** WHEN the direction shown in the popup is wrong THE SYSTEM SHALL let the person swap it with one click, for that message only.
+- **DICT-10** WHEN the pill shows its output chip THE SYSTEM SHALL label it `ES→EN` while translating and `ES` while keeping the spoken language, with or without language detection.
 
 ### Examples
 | Id | Given | When | Then |
@@ -38,3 +39,4 @@
 | DICT-7.a | Whisper on, nothing listening on the URL | check the server | "not answering" |
 | DICT-8.a | empty popup, Spanish → English | dictate in English, Enter | header reads English → Spanish; pasted in Spanish — `manual` |
 | DICT-9.a | dictated in English, text replaced with Spanish | click the direction | header reads Spanish → English and is what gets sent — `manual` |
+| DICT-10.a | Spanish → English, translating | click the chip | it goes from `ES→EN` to `ES`, and back on the next click — `manual` |
